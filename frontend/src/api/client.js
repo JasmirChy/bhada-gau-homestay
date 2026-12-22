@@ -5,11 +5,18 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("bhada_admin_access");
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+  const isAuthRoute =
+    config.url?.includes("/auth/admin/login/") ||
+    config.url?.includes("/auth/token/refresh/");
+
+  if (!isAuthRoute) {
+    const token = localStorage.getItem("bhada_admin_access");
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
   }
   return config;
 });
+
 
 export default api;

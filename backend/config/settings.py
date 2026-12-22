@@ -9,8 +9,11 @@ SECRET_KEY = os.environ.get("SECRET_KEY", "django-insecure-local-dev-key-change-
 DEBUG = os.environ.get("DEBUG", "True").lower() == "true"
 
 ALLOWED_HOSTS = [
-    h.strip()
-    for h in os.environ.get("ALLOWED_HOSTS", "127.0.0.1,localhost,.onrender.com").split(",")
+    h.strip().rstrip("/")
+    for h in os.environ.get(
+        "ALLOWED_HOSTS",
+        "127.0.0.1,localhost,bhada-gau-homestay.onrender.com,.onrender.com",
+    ).split(",")
     if h.strip()
 ]
 
@@ -23,33 +26,30 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "cloudinary_storage",
     "cloudinary",
-    "rest_framework",
     "corsheaders",
+    "rest_framework",
     "apps.core",
     "apps.culture",
     "apps.chat",
 ]
 
+CLOUDINARY_CLOUD_NAME = os.environ.get("CLOUDINARY_CLOUD_NAME", "").strip()
+CLOUDINARY_API_KEY = os.environ.get("CLOUDINARY_API_KEY", "").strip()
+CLOUDINARY_API_SECRET = os.environ.get("CLOUDINARY_API_SECRET", "").strip()
+
 CLOUDINARY_STORAGE = {
-    "CLOUD_NAME": os.environ.get("CLOUDINARY_CLOUD_NAME", ""),
-    "API_KEY": os.environ.get("CLOUDINARY_API_KEY", ""),
-    "API_SECRET": os.environ.get("CLOUDINARY_API_SECRET", ""),
+    "CLOUD_NAME": CLOUDINARY_CLOUD_NAME,
+    "API_KEY": CLOUDINARY_API_KEY,
+    "API_SECRET": CLOUDINARY_API_SECRET,
 }
+
+USE_CLOUDINARY = bool(CLOUDINARY_CLOUD_NAME and CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET)
 
 DEFAULT_MEDIA_BACKEND = (
     "cloudinary_storage.storage.MediaCloudinaryStorage"
-    if os.environ.get("CLOUDINARY_CLOUD_NAME")
+    if USE_CLOUDINARY
     else "django.core.files.storage.FileSystemStorage"
 )
-
-STORAGES = {
-    "default": {
-        "BACKEND": DEFAULT_MEDIA_BACKEND,
-    },
-    "staticfiles": {
-        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
-    },
-}
 
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
@@ -99,23 +99,42 @@ else:
         }
     }
 
-CORS_ALLOWED_ORIGINS = [
-    o.strip()
-    for o in os.environ.get(
-        "CORS_ORIGINS",
-        "http://localhost:5173,http://127.0.0.1:5173",
-    ).split(",")
-    if o.strip()
+DEFAULT_CORS_ORIGINS = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "https://bhada-gau-homestay.vercel.app",
 ]
 
-CSRF_TRUSTED_ORIGINS = [
-    o.strip()
-    for o in os.environ.get(
-        "CSRF_TRUSTED_ORIGINS",
-        "http://localhost:5173,https://*.onrender.com,https://*.vercel.app",
-    ).split(",")
-    if o.strip()
+CORS_ALLOWED_ORIGINS = list(
+    dict.fromkeys(
+        [
+            o.strip().rstrip("/")
+            for o in os.environ.get("CORS_ORIGINS", "").split(",")
+            if o.strip()
+        ]
+        + DEFAULT_CORS_ORIGINS
+    )
+)
+
+DEFAULT_CSRF_ORIGINS = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "https://bhada-gau-homestay.vercel.app",
+    "https://bhada-gau-homestay.onrender.com",
+    "https://*.onrender.com",
+    "https://*.vercel.app",
 ]
+
+CSRF_TRUSTED_ORIGINS = list(
+    dict.fromkeys(
+        [
+            o.strip().rstrip("/")
+            for o in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",")
+            if o.strip()
+        ]
+        + DEFAULT_CSRF_ORIGINS
+    )
+)
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
@@ -130,16 +149,18 @@ SIMPLE_JWT = {
 
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
+# Single authoritative STORAGES definition (keeps Cloudinary media active)
 STORAGES = {
     "default": {
-        "BACKEND": "django.core.files.storage.FileSystemStorage",
+        "BACKEND": DEFAULT_MEDIA_BACKEND,
     },
     "staticfiles": {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
     },
 }
-
-MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

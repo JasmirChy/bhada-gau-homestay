@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Calendar, Home, Sparkles, Users } from "lucide-react";
+import { ArrowRight, BedDouble, Calendar, Home, Sparkles, Users } from "lucide-react";
 import api from "../api/client";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
@@ -37,6 +37,7 @@ const FALLBACK_CULTURE = [
 export default function HomePage() {
   const [profile, setProfile] = useState(null);
   const [members, setMembers] = useState([]);
+  const [homestays, setHomestays] = useState([]);
   const [notices, setNotices] = useState([]);
   const [culture, setCulture] = useState(FALLBACK_CULTURE);
   const [chatOpen, setChatOpen] = useState(false);
@@ -44,6 +45,7 @@ export default function HomePage() {
   useEffect(() => {
     api.get("/profile/").then((r) => setProfile(r.data)).catch(() => {});
     api.get("/members/").then((r) => setMembers(r.data)).catch(() => {});
+    api.get("/homestays/").then((r) => setHomestays(r.data)).catch(() => {});
     api.get("/notices/").then((r) => setNotices(r.data)).catch(() => {});
     api
       .get("/culture/")
@@ -98,9 +100,9 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Notice Strip */}
+      {/* Notice Strip & All Notices */}
       <section id="notices" className="border-b border-[#14281D]/10 bg-[#F3EAD8] px-4 py-4">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mx-auto max-w-6xl space-y-2.5">
           <div className="flex items-start gap-2.5">
             <span className="mt-0.5 rounded-md bg-[#B45309] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
               Notice
@@ -117,12 +119,19 @@ export default function HomePage() {
             </div>
           </div>
           {notices.length > 1 && (
-            <span className="text-xs font-semibold text-[#B45309]">+{notices.length - 1} more announcements</span>
+            <div className="grid gap-2 pt-1 sm:grid-cols-2">
+              {notices.slice(1, 5).map((n) => (
+                <div key={n.id} className="rounded-xl border border-[#14281D]/10 bg-[#FAF5EC] px-3.5 py-2 text-xs">
+                  <p className="font-semibold text-[#14281D]">{n.title}</p>
+                  <p className="mt-0.5 text-[#5C5346]">{n.summary}</p>
+                </div>
+              ))}
+            </div>
           )}
         </div>
       </section>
 
-      {/* Community Stats & Organization */}
+      {/* Community Stats & Host Cottages */}
       <section id="homestays" className="mx-auto max-w-6xl px-4 py-12">
         <p className="text-[11px] font-bold uppercase tracking-widest text-[#B45309]">Community Heritage</p>
         <h2 className="mt-1 font-serif-editorial text-2xl font-bold sm:text-3xl">
@@ -135,7 +144,7 @@ export default function HomePage() {
         <div className="mt-6 grid gap-4 sm:grid-cols-3">
           <div className="rounded-2xl border border-[#14281D]/10 bg-white p-5 shadow-xs">
             <Home size={20} className="text-[#B45309]" />
-            <p className="mt-3 font-serif-editorial text-2xl font-bold">19</p>
+            <p className="mt-3 font-serif-editorial text-2xl font-bold">{homestays.length || 19}</p>
             <p className="text-xs font-semibold text-[#14281D]">Host Cottages</p>
             <p className="mt-1 text-xs text-[#5C5346]">Hand-plastered earthen homes with private guest rooms.</p>
           </div>
@@ -149,11 +158,54 @@ export default function HomePage() {
             <Calendar size={20} className="text-[#B45309]" />
             <p className="mt-3 font-serif-editorial text-2xl font-bold">2067 BS</p>
             <p className="text-xs font-semibold text-[#14281D]">Established</p>
-            <p className="text-xs text-[#5C5346]">Over a decade of welcoming domestic and international guests.</p>
+            <p className="mt-1 text-xs text-[#5C5346]">Over a decade of welcoming domestic and international guests.</p>
           </div>
         </div>
 
-        {/* Committee Members (if populated in Admin) */}
+        {/* Dynamic Host Family Cottages */}
+        {homestays.length > 0 && (
+          <div className="mt-10">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#B45309]">
+              <BedDouble size={16} /> Village Host Cottages
+            </div>
+            <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {homestays.map((h) => (
+                <article
+                  key={h.id}
+                  className="flex flex-col justify-between overflow-hidden rounded-2xl border border-[#14281D]/10 bg-white shadow-xs"
+                >
+                  <div>
+                    {h.photo && <img src={h.photo} alt={h.host_name} className="h-44 w-full object-cover" />}
+                    <div className="p-5">
+                      <div className="flex items-center justify-between">
+                        <span className="rounded-full bg-[#FAF5EC] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#B45309]">
+                          {h.house_number}
+                        </span>
+                        <span className="text-xs font-bold text-[#14281D]">NPR {h.nightly_rate_npr} / night</span>
+                      </div>
+                      <h3 className="mt-2 font-serif-editorial text-lg font-bold">{h.host_name}</h3>
+                      <p className="mt-1 text-xs text-[#5C5346]">
+                        {h.rooms_count} Rooms · Up to {h.capacity_guests} Guests
+                      </p>
+                      <p className="mt-2 text-xs leading-relaxed text-[#3D372E]">{h.amenities}</p>
+                    </div>
+                  </div>
+                  <div className="border-t border-[#14281D]/10 px-5 py-3">
+                    <button
+                      type="button"
+                      onClick={() => setChatOpen(true)}
+                      className="w-full rounded-xl bg-[#14281D] py-2 text-xs font-semibold text-[#FAF5EC] transition hover:bg-[#1E3B2B]"
+                    >
+                      Ask Host About {h.house_number}
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Committee Members */}
         {members.length > 0 && (
           <div className="mt-10">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#B45309]">
@@ -162,9 +214,7 @@ export default function HomePage() {
             <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {members.map((m) => (
                 <div key={m.id} className="rounded-2xl border border-[#14281D]/10 bg-white p-4">
-                  {m.photo && (
-                    <img src={m.photo} alt={m.name} className="mb-3 h-36 w-full rounded-xl object-cover" />
-                  )}
+                  {m.photo && <img src={m.photo} alt={m.name} className="mb-3 h-36 w-full rounded-xl object-cover" />}
                   <p className="font-serif-editorial text-base font-bold">{m.name}</p>
                   <p className="text-xs font-medium text-[#B45309]">{m.role}</p>
                   {m.bio && <p className="mt-1.5 text-xs text-[#5C5346]">{m.bio}</p>}

@@ -7,6 +7,7 @@ from rest_framework.routers import DefaultRouter
 from apps.core.views import (
     AdminChatThreadViewSet,
     CultureViewSet,
+    HomestayCottageViewSet,
     MemberViewSet,
     NoticeViewSet,
     OrganizationProfileView,
@@ -21,6 +22,8 @@ router.register("members", MemberViewSet, basename="members")
 router.register("notices", NoticeViewSet, basename="notices")
 router.register("culture", CultureViewSet, basename="culture")
 router.register("admin/chats", AdminChatThreadViewSet, basename="admin-chats")
+router.register("homestays", HomestayCottageViewSet, basename="homestays")
+
 
 urlpatterns = [
     path("django-admin/", admin.site.urls),

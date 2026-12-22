@@ -35,3 +35,24 @@ class NoticeProgram(models.Model):
 
     class Meta:
         ordering = ["-is_pinned", "-created_at"]
+
+class HomestayCottage(models.Model):
+    house_number = models.CharField(max_length=30, help_text="e.g., Cottage #04")
+    host_name = models.CharField(max_length=120)
+    capacity_guests = models.PositiveIntegerField(default=4)
+    rooms_count = models.PositiveIntegerField(default=2)
+    nightly_rate_npr = models.PositiveIntegerField(default=1500, help_text="Per person / package rate in NPR")
+    amenities = models.CharField(
+        max_length=255,
+        default="Traditional mud-plastered room, organic Tharu meals, courtyard access",
+    )
+    description = models.TextField(blank=True)
+    photo = models.ImageField(upload_to="homestays/", blank=True, null=True)
+    is_available = models.BooleanField(default=True)
+    display_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["display_order", "house_number"]
+
+    def __str__(self):
+        return f"{self.house_number} - {self.host_name}"

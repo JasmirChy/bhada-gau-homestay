@@ -6,15 +6,25 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.chat.models import ChatMessage, ChatThread
 from apps.culture.models import CultureShowcase
-from .models import NoticeProgram, OrganizationMember, OrganizationProfile
+from .models import HomestayCottage, NoticeProgram, OrganizationMember, OrganizationProfile
 from .serializers import (
     ChatMessageSerializer,
     ChatThreadSerializer,
     CultureShowcaseSerializer,
+    HomestayCottageSerializer,
     NoticeProgramSerializer,
     OrganizationMemberSerializer,
     OrganizationProfileSerializer,
 )
+
+class HomestayCottageViewSet(viewsets.ModelViewSet):
+    queryset = HomestayCottage.objects.all()
+    serializer_class = HomestayCottageSerializer
+
+    def get_permissions(self):
+        if self.action in ["list", "retrieve"]:
+            return [permissions.AllowAny()]
+        return [permissions.IsAdminUser()]
 
 
 @api_view(["POST"])
@@ -112,6 +122,8 @@ class AdminChatThreadViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = ChatThread.objects.prefetch_related("messages").order_by("-updated_at")
     serializer_class = ChatThreadSerializer
     permission_classes = [permissions.IsAdminUser]
+
+
 
 
 @api_view(["POST"])

@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { LogOut, Plus, Send, Trash2 } from "lucide-react";
+import { Edit3, LogOut, Plus, Send, Trash2, X } from "lucide-react";
 import api from "../api/client";
 
 export default function AdminDashboardPage() {
   const [tab, setTab] = useState("profile");
   const [profile, setProfile] = useState({ name: "", about: "", address: "", latitude: "", longitude: "", phone: "" });
+  const [heroFile, setHeroFile] = useState(null);
+
   const [members, setMembers] = useState([]);
+  const [homestays, setHomestays] = useState([]);
   const [notices, setNotices] = useState([]);
   const [culture, setCulture] = useState([]);
   const [chats, setChats] = useState([]);
@@ -14,9 +17,24 @@ export default function AdminDashboardPage() {
   const [replyText, setReplyText] = useState("");
   const [statusMsg, setStatusMsg] = useState("");
 
-  const [newMember, setNewMember] = useState({ name: "", role: "", bio: "", photo: null });
-  const [newNotice, setNewNotice] = useState({ title: "", summary: "", event_date: "", is_pinned: true });
-  const [newCulture, setNewCulture] = useState({
+  // Edit IDs (null = Create mode, number = Edit mode)
+  const [editMemberId, setEditMemberId] = useState(null);
+  const [editHomestayId, setEditHomestayId] = useState(null);
+  const [editNoticeId, setEditNoticeId] = useState(null);
+  const [editCultureId, setEditCultureId] = useState(null);
+
+  const [memberForm, setMemberForm] = useState({ name: "", role: "", bio: "", photo: null });
+  const [homestayForm, setHomestayForm] = useState({
+    house_number: "",
+    host_name: "",
+    rooms_count: 2,
+    capacity_guests: 4,
+    nightly_rate_npr: 1500,
+    amenities: "Traditional mud-plastered room, organic Tharu meals, courtyard access",
+    photo: null,
+  });
+  const [noticeForm, setNoticeForm] = useState({ title: "", summary: "", event_date: "", is_pinned: true });
+  const [cultureForm, setCultureForm] = useState({
     title: "",
     category: "dance",
     season_or_occasion: "",
@@ -26,17 +44,24 @@ export default function AdminDashboardPage() {
 
   const navigate = useNavigate();
 
+  const flash = (msg) => {
+    setStatusMsg(msg);
+    setTimeout(() => setStatusMsg(""), 3000);
+  };
+
   const loadAll = async () => {
     try {
-      const [p, m, n, c, ch] = await Promise.all([
+      const [p, m, h, n, c, ch] = await Promise.all([
         api.get("/profile/"),
         api.get("/members/"),
+        api.get("/homestays/"),
         api.get("/notices/"),
         api.get("/culture/"),
         api.get("/admin/chats/"),
       ]);
       setProfile(p.data);
       setMembers(m.data);
+      setHomestays(h.data);
       setNotices(n.data);
       setCulture(c.data);
       setChats(ch.data);
@@ -53,52 +78,115 @@ export default function AdminDashboardPage() {
     loadAll();
   }, []);
 
-  const flash = (msg) => {
-    setStatusMsg(msg);
-    setTimeout(() => setStatusMsg(""), 3000);
-  };
+  // Poll visitor chats every 8 seconds when on Chats tab
+  useEffect(() => {
+    if (tab !== "chats") return;
+    const timer = setInterval(() => {
+      api.get("/admin/chats/").then((r) => setChats(r.data)).catch(() => {});
+    }, 8000);
+    return () => clearInterval(timer);
+  }, [tab]);
 
   const saveProfile = async (e) => {
     e.preventDefault();
-    await api.put("/profile/", profile);
-    flash("Organization profile updated.");
-  };
-
-  const addMember = async (e) => {
-    e.preventDefault();
     const fd = new FormData();
-    fd.append("name", newMember.name);
-    fd.append("role", newMember.role);
-    fd.append("bio", newMember.bio);
-    if (newMember.photo) fd.append("photo", newMember.photo);
-    await api.post("/members/", fd);
-    setNewMember({ name: "", role: "", bio: "", photo: null });
-    flash("Committee member added.");
+    fd.append("name", profile.name || "");
+    fd.append("about", profile.about || "");
+    fd.append("address", profile.address || "");
+    fd.append("latitude", profile.latitude || "28.704510");
+    fd.append("longitude", profile.longitude || "80.736820");
+    fd.append("phone", profile.phone || "");
+    if (heroFile) fd.append("hero_image", heroFile);
+    await api.patch("/profile/", fd);
+    setHeroFile(null);
+    flash("Organization profile & hero banner updated.");
     loadAll();
   };
 
-  const addNotice = async (e) => {
+  const submitMember = async (e) => {
     e.preventDefault();
-    await api.post("/notices/", {
-      ...newNotice,
-      event_date: newNotice.event_date || null,
+    const fd = new FormData();
+    fd.append("name", memberForm.name);
+    fd.append("role", memberForm.role);
+    fd.append("bio", memberForm.bio);
+    if (memberForm.photo) fd.append("photo", memberForm.photo);
+
+    if (editMemberId) {
+      await api.patch(`/members/${editMemberId}/`, fd);
+      flash("Member updated.");
+    } else {
+      await api.post("/members/", fd);
+      flash("Committee member added.");
+    }
+    setEditMemberId(null);
+    setMemberForm({ name: "", role: "", bio: "", photo: null });
+    loadAll();
+  };
+
+  const submitHomestay = async (e) => {
+    e.preventDefault();
+    const fd = new FormData();
+    fd.append("house_number", homestayForm.house_number);
+    fd.append("host_name", homestayForm.host_name);
+    fd.append("rooms_count", homestayForm.rooms_count);
+    fd.append("capacity_guests", homestayForm.capacity_guests);
+    fd.append("nightly_rate_npr", homestayForm.nightly_rate_npr);
+    fd.append("amenities", homestayForm.amenities);
+    if (homestayForm.photo) fd.append("photo", homestayForm.photo);
+
+    if (editHomestayId) {
+      await api.patch(`/homestays/${editHomestayId}/`, fd);
+      flash("Homestay cottage updated.");
+    } else {
+      await api.post("/homestays/", fd);
+      flash("Homestay cottage added.");
+    }
+    setEditHomestayId(null);
+    setHomestayForm({
+      house_number: "",
+      host_name: "",
+      rooms_count: 2,
+      capacity_guests: 4,
+      nightly_rate_npr: 1500,
+      amenities: "Traditional mud-plastered room, organic Tharu meals, courtyard access",
+      photo: null,
     });
-    setNewNotice({ title: "", summary: "", event_date: "", is_pinned: true });
-    flash("Notice published.");
     loadAll();
   };
 
-  const addCulture = async (e) => {
+  const submitNotice = async (e) => {
+    e.preventDefault();
+    const payload = { ...noticeForm, event_date: noticeForm.event_date || null };
+    if (editNoticeId) {
+      await api.patch(`/notices/${editNoticeId}/`, payload);
+      flash("Notice updated.");
+    } else {
+      await api.post("/notices/", payload);
+      flash("Notice published.");
+    }
+    setEditNoticeId(null);
+    setNoticeForm({ title: "", summary: "", event_date: "", is_pinned: true });
+    loadAll();
+  };
+
+  const submitCulture = async (e) => {
     e.preventDefault();
     const fd = new FormData();
-    fd.append("title", newCulture.title);
-    fd.append("category", newCulture.category);
-    fd.append("season_or_occasion", newCulture.season_or_occasion);
-    fd.append("description", newCulture.description);
-    if (newCulture.image) fd.append("image", newCulture.image);
-    await api.post("/culture/", fd);
-    setNewCulture({ title: "", category: "dance", season_or_occasion: "", description: "", image: null });
-    flash("Culture showcase added.");
+    fd.append("title", cultureForm.title);
+    fd.append("category", cultureForm.category);
+    fd.append("season_or_occasion", cultureForm.season_or_occasion);
+    fd.append("description", cultureForm.description);
+    if (cultureForm.image) fd.append("image", cultureForm.image);
+
+    if (editCultureId) {
+      await api.patch(`/culture/${editCultureId}/`, fd);
+      flash("Culture entry updated.");
+    } else {
+      await api.post("/culture/", fd);
+      flash("Culture showcase added.");
+    }
+    setEditCultureId(null);
+    setCultureForm({ title: "", category: "dance", season_or_occasion: "", description: "", image: null });
     loadAll();
   };
 
@@ -116,6 +204,7 @@ export default function AdminDashboardPage() {
     navigate("/auth/admin", { replace: true });
   };
 
+  const unreadThreadsCount = chats.filter((c) => c.last_sender === "visitor").length;
   const activeThread = chats.find((c) => c.id === activeChatId);
 
   return (
@@ -147,10 +236,11 @@ export default function AdminDashboardPage() {
         <div className="no-scrollbar mb-6 flex gap-2 overflow-x-auto pb-1">
           {[
             ["profile", "Organization Info"],
+            ["homestays", `Homestays (${homestays.length})`],
             ["members", `Members (${members.length})`],
             ["notices", `Notices (${notices.length})`],
             ["culture", `Culture & Dances (${culture.length})`],
-            ["chats", `Visitor Inbox (${chats.length})`],
+            ["chats", `Visitor Inbox (${chats.length})${unreadThreadsCount ? ` · ${unreadThreadsCount} new` : ""}`],
           ].map(([key, label]) => (
             <button
               key={key}
@@ -168,7 +258,7 @@ export default function AdminDashboardPage() {
         {/* Tab 1: Organization Profile */}
         {tab === "profile" && (
           <form onSubmit={saveProfile} className="max-w-2xl space-y-4 rounded-2xl border border-[#14281D]/10 bg-white p-6">
-            <h2 className="font-serif-editorial text-lg font-bold">Organization Details &amp; Map Coordinates</h2>
+            <h2 className="font-serif-editorial text-lg font-bold">Organization Details, Hero Banner &amp; Map Coordinates</h2>
             <input
               type="text"
               placeholder="Homestay Organization Name"
@@ -206,51 +296,209 @@ export default function AdminDashboardPage() {
                 className="rounded-xl border border-[#14281D]/20 px-3.5 py-2.5 text-sm"
               />
             </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold">Homepage Hero Banner Image</label>
+              <input type="file" accept="image/*" onChange={(e) => setHeroFile(e.target.files?.[0] || null)} className="text-xs" />
+            </div>
             <button type="submit" className="rounded-xl bg-[#B45309] px-5 py-2.5 text-sm font-semibold text-white">
               Save Changes
             </button>
           </form>
         )}
 
-        {/* Tab 2: Members */}
-        {tab === "members" && (
+        {/* Tab 2: Homestay Cottages */}
+        {tab === "homestays" && (
           <div className="grid gap-6 lg:grid-cols-2">
-            <form onSubmit={addMember} className="space-y-3 rounded-2xl border border-[#14281D]/10 bg-white p-6">
-              <h2 className="font-serif-editorial text-lg font-bold">Add Committee Member</h2>
-              <input
-                type="text"
-                placeholder="Full Name"
-                value={newMember.name}
-                onChange={(e) => setNewMember({ ...newMember, name: e.target.value })}
-                className="w-full rounded-xl border border-[#14281D]/20 px-3.5 py-2 text-sm"
-                required
-              />
-              <input
-                type="text"
-                placeholder="Role (e.g., Chairperson, Cultural Coordinator)"
-                value={newMember.role}
-                onChange={(e) => setNewMember({ ...newMember, role: e.target.value })}
-                className="w-full rounded-xl border border-[#14281D]/20 px-3.5 py-2 text-sm"
-                required
-              />
+            <form onSubmit={submitHomestay} className="space-y-3 rounded-2xl border border-[#14281D]/10 bg-white p-6">
+              <div className="flex items-center justify-between">
+                <h2 className="font-serif-editorial text-lg font-bold">
+                  {editHomestayId ? "Edit Host Cottage" : "Add Host Family Cottage"}
+                </h2>
+                {editHomestayId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditHomestayId(null);
+                      setHomestayForm({
+                        house_number: "",
+                        host_name: "",
+                        rooms_count: 2,
+                        capacity_guests: 4,
+                        nightly_rate_npr: 1500,
+                        amenities: "Traditional mud-plastered room, organic Tharu meals, courtyard access",
+                        photo: null,
+                      });
+                    }}
+                    className="inline-flex items-center gap-1 text-xs text-[#5C5346]"
+                  >
+                    <X size={14} /> Cancel
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  placeholder="Cottage # (e.g. Cottage #01)"
+                  value={homestayForm.house_number}
+                  onChange={(e) => setHomestayForm({ ...homestayForm, house_number: e.target.value })}
+                  className="rounded-xl border border-[#14281D]/20 px-3.5 py-2 text-sm"
+                  required
+                />
+                <input
+                  type="text"
+                  placeholder="Host Family Name"
+                  value={homestayForm.host_name}
+                  onChange={(e) => setHomestayForm({ ...homestayForm, host_name: e.target.value })}
+                  className="rounded-xl border border-[#14281D]/20 px-3.5 py-2 text-sm"
+                  required
+                />
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <input
+                  type="number"
+                  placeholder="Rooms"
+                  value={homestayForm.rooms_count}
+                  onChange={(e) => setHomestayForm({ ...homestayForm, rooms_count: e.target.value })}
+                  className="rounded-xl border border-[#14281D]/20 px-3 py-2 text-sm"
+                  required
+                />
+                <input
+                  type="number"
+                  placeholder="Guests"
+                  value={homestayForm.capacity_guests}
+                  onChange={(e) => setHomestayForm({ ...homestayForm, capacity_guests: e.target.value })}
+                  className="rounded-xl border border-[#14281D]/20 px-3 py-2 text-sm"
+                  required
+                />
+                <input
+                  type="number"
+                  placeholder="Rate (NPR)"
+                  value={homestayForm.nightly_rate_npr}
+                  onChange={(e) => setHomestayForm({ ...homestayForm, nightly_rate_npr: e.target.value })}
+                  className="rounded-xl border border-[#14281D]/20 px-3 py-2 text-sm"
+                  required
+                />
+              </div>
               <textarea
                 rows={2}
-                placeholder="Short bio"
-                value={newMember.bio}
-                onChange={(e) => setNewMember({ ...newMember, bio: e.target.value })}
+                placeholder="Amenities & meals included..."
+                value={homestayForm.amenities}
+                onChange={(e) => setHomestayForm({ ...homestayForm, amenities: e.target.value })}
                 className="w-full rounded-xl border border-[#14281D]/20 px-3.5 py-2 text-sm"
               />
               <input
                 type="file"
                 accept="image/*"
-                onChange={(e) => setNewMember({ ...newMember, photo: e.target.files?.[0] || null })}
+                onChange={(e) => setHomestayForm({ ...homestayForm, photo: e.target.files?.[0] || null })}
                 className="text-xs"
               />
               <button
                 type="submit"
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#B45309] px-4 py-2 text-sm font-semibold text-white"
               >
-                <Plus size={16} /> Add Member
+                <Plus size={16} /> {editHomestayId ? "Update Cottage" : "Save Cottage"}
+              </button>
+            </form>
+
+            <div className="space-y-3">
+              {homestays.map((h) => (
+                <div key={h.id} className="flex items-center justify-between rounded-2xl border border-[#14281D]/10 bg-white p-4">
+                  <div>
+                    <p className="text-xs font-bold text-[#B45309]">{h.house_number} · NPR {h.nightly_rate_npr}</p>
+                    <p className="font-bold">{h.host_name}</p>
+                    <p className="text-xs text-[#5C5346]">{h.rooms_count} rooms · {h.capacity_guests} guests</p>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditHomestayId(h.id);
+                        setHomestayForm({
+                          house_number: h.house_number,
+                          host_name: h.host_name,
+                          rooms_count: h.rooms_count,
+                          capacity_guests: h.capacity_guests,
+                          nightly_rate_npr: h.nightly_rate_npr,
+                          amenities: h.amenities,
+                          photo: null,
+                        });
+                      }}
+                      className="rounded-lg p-2 text-[#14281D] hover:bg-[#FAF5EC]"
+                    >
+                      <Edit3 size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await api.delete(`/homestays/${h.id}/`);
+                        loadAll();
+                      }}
+                      className="rounded-lg p-2 text-red-600 hover:bg-red-50"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Tab 3: Members */}
+        {tab === "members" && (
+          <div className="grid gap-6 lg:grid-cols-2">
+            <form onSubmit={submitMember} className="space-y-3 rounded-2xl border border-[#14281D]/10 bg-white p-6">
+              <div className="flex items-center justify-between">
+                <h2 className="font-serif-editorial text-lg font-bold">
+                  {editMemberId ? "Edit Committee Member" : "Add Committee Member"}
+                </h2>
+                {editMemberId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditMemberId(null);
+                      setMemberForm({ name: "", role: "", bio: "", photo: null });
+                    }}
+                    className="inline-flex items-center gap-1 text-xs text-[#5C5346]"
+                  >
+                    <X size={14} /> Cancel
+                  </button>
+                )}
+              </div>
+              <input
+                type="text"
+                placeholder="Full Name"
+                value={memberForm.name}
+                onChange={(e) => setMemberForm({ ...memberForm, name: e.target.value })}
+                className="w-full rounded-xl border border-[#14281D]/20 px-3.5 py-2 text-sm"
+                required
+              />
+              <input
+                type="text"
+                placeholder="Role (e.g., Chairperson, Cultural Coordinator)"
+                value={memberForm.role}
+                onChange={(e) => setMemberForm({ ...memberForm, role: e.target.value })}
+                className="w-full rounded-xl border border-[#14281D]/20 px-3.5 py-2 text-sm"
+                required
+              />
+              <textarea
+                rows={2}
+                placeholder="Short bio"
+                value={memberForm.bio}
+                onChange={(e) => setMemberForm({ ...memberForm, bio: e.target.value })}
+                className="w-full rounded-xl border border-[#14281D]/20 px-3.5 py-2 text-sm"
+              />
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => setMemberForm({ ...memberForm, photo: e.target.files?.[0] || null })}
+                className="text-xs"
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#B45309] px-4 py-2 text-sm font-semibold text-white"
+              >
+                <Plus size={16} /> {editMemberId ? "Update Member" : "Add Member"}
               </button>
             </form>
 
@@ -261,54 +509,82 @@ export default function AdminDashboardPage() {
                     <p className="font-bold">{m.name}</p>
                     <p className="text-xs text-[#B45309]">{m.role}</p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await api.delete(`/members/${m.id}/`);
-                      loadAll();
-                    }}
-                    className="rounded-lg p-2 text-red-600 hover:bg-red-50"
-                  >
-                    <Trash2 size={16} />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditMemberId(m.id);
+                        setMemberForm({ name: m.name, role: m.role, bio: m.bio || "", photo: null });
+                      }}
+                      className="rounded-lg p-2 text-[#14281D] hover:bg-[#FAF5EC]"
+                    >
+                      <Edit3 size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await api.delete(`/members/${m.id}/`);
+                        loadAll();
+                      }}
+                      className="rounded-lg p-2 text-red-600 hover:bg-red-50"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
           </div>
         )}
 
-        {/* Tab 3: Notices */}
+        {/* Tab 4: Notices */}
         {tab === "notices" && (
           <div className="grid gap-6 lg:grid-cols-2">
-            <form onSubmit={addNotice} className="space-y-3 rounded-2xl border border-[#14281D]/10 bg-white p-6">
-              <h2 className="font-serif-editorial text-lg font-bold">Publish Program / Notice</h2>
+            <form onSubmit={submitNotice} className="space-y-3 rounded-2xl border border-[#14281D]/10 bg-white p-6">
+              <div className="flex items-center justify-between">
+                <h2 className="font-serif-editorial text-lg font-bold">
+                  {editNoticeId ? "Edit Notice" : "Publish Program / Notice"}
+                </h2>
+                {editNoticeId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditNoticeId(null);
+                      setNoticeForm({ title: "", summary: "", event_date: "", is_pinned: true });
+                    }}
+                    className="inline-flex items-center gap-1 text-xs text-[#5C5346]"
+                  >
+                    <X size={14} /> Cancel
+                  </button>
+                )}
+              </div>
               <input
                 type="text"
                 placeholder="Notice Title"
-                value={newNotice.title}
-                onChange={(e) => setNewNotice({ ...newNotice, title: e.target.value })}
+                value={noticeForm.title}
+                onChange={(e) => setNoticeForm({ ...noticeForm, title: e.target.value })}
                 className="w-full rounded-xl border border-[#14281D]/20 px-3.5 py-2 text-sm"
                 required
               />
               <textarea
                 rows={3}
                 placeholder="Notice summary..."
-                value={newNotice.summary}
-                onChange={(e) => setNewNotice({ ...newNotice, summary: e.target.value })}
+                value={noticeForm.summary}
+                onChange={(e) => setNoticeForm({ ...noticeForm, summary: e.target.value })}
                 className="w-full rounded-xl border border-[#14281D]/20 px-3.5 py-2 text-sm"
                 required
               />
               <input
                 type="date"
-                value={newNotice.event_date}
-                onChange={(e) => setNewNotice({ ...newNotice, event_date: e.target.value })}
+                value={noticeForm.event_date}
+                onChange={(e) => setNoticeForm({ ...noticeForm, event_date: e.target.value })}
                 className="w-full rounded-xl border border-[#14281D]/20 px-3.5 py-2 text-sm"
               />
               <button
                 type="submit"
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#B45309] px-4 py-2 text-sm font-semibold text-white"
               >
-                <Plus size={16} /> Publish Notice
+                <Plus size={16} /> {editNoticeId ? "Update Notice" : "Publish Notice"}
               </button>
             </form>
 
@@ -319,38 +595,71 @@ export default function AdminDashboardPage() {
                     <p className="font-bold">{n.title}</p>
                     <p className="mt-1 text-xs text-[#5C5346]">{n.summary}</p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await api.delete(`/notices/${n.id}/`);
-                      loadAll();
-                    }}
-                    className="rounded-lg p-2 text-red-600 hover:bg-red-50"
-                  >
-                    <Trash2 size={16} />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditNoticeId(n.id);
+                        setNoticeForm({
+                          title: n.title,
+                          summary: n.summary,
+                          event_date: n.event_date || "",
+                          is_pinned: n.is_pinned,
+                        });
+                      }}
+                      className="rounded-lg p-2 text-[#14281D] hover:bg-[#FAF5EC]"
+                    >
+                      <Edit3 size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await api.delete(`/notices/${n.id}/`);
+                        loadAll();
+                      }}
+                      className="rounded-lg p-2 text-red-600 hover:bg-red-50"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
           </div>
         )}
 
-        {/* Tab 4: Culture & Dances */}
+        {/* Tab 5: Culture & Dances */}
         {tab === "culture" && (
           <div className="grid gap-6 lg:grid-cols-2">
-            <form onSubmit={addCulture} className="space-y-3 rounded-2xl border border-[#14281D]/10 bg-white p-6">
-              <h2 className="font-serif-editorial text-lg font-bold">Add Tharu Dance / Tradition</h2>
+            <form onSubmit={submitCulture} className="space-y-3 rounded-2xl border border-[#14281D]/10 bg-white p-6">
+              <div className="flex items-center justify-between">
+                <h2 className="font-serif-editorial text-lg font-bold">
+                  {editCultureId ? "Edit Culture Entry" : "Add Tharu Dance / Tradition"}
+                </h2>
+                {editCultureId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditCultureId(null);
+                      setCultureForm({ title: "", category: "dance", season_or_occasion: "", description: "", image: null });
+                    }}
+                    className="inline-flex items-center gap-1 text-xs text-[#5C5346]"
+                  >
+                    <X size={14} /> Cancel
+                  </button>
+                )}
+              </div>
               <input
                 type="text"
                 placeholder="Title (e.g., Sakhiya Naach)"
-                value={newCulture.title}
-                onChange={(e) => setNewCulture({ ...newCulture, title: e.target.value })}
+                value={cultureForm.title}
+                onChange={(e) => setCultureForm({ ...cultureForm, title: e.target.value })}
                 className="w-full rounded-xl border border-[#14281D]/20 px-3.5 py-2 text-sm"
                 required
               />
               <select
-                value={newCulture.category}
-                onChange={(e) => setNewCulture({ ...newCulture, category: e.target.value })}
+                value={cultureForm.category}
+                onChange={(e) => setCultureForm({ ...cultureForm, category: e.target.value })}
                 className="w-full rounded-xl border border-[#14281D]/20 px-3.5 py-2 text-sm"
               >
                 <option value="dance">Traditional Dance</option>
@@ -361,29 +670,29 @@ export default function AdminDashboardPage() {
               <input
                 type="text"
                 placeholder="Occasion / Tag (e.g., Dashain & Courtyard Nights)"
-                value={newCulture.season_or_occasion}
-                onChange={(e) => setNewCulture({ ...newCulture, season_or_occasion: e.target.value })}
+                value={cultureForm.season_or_occasion}
+                onChange={(e) => setCultureForm({ ...cultureForm, season_or_occasion: e.target.value })}
                 className="w-full rounded-xl border border-[#14281D]/20 px-3.5 py-2 text-sm"
               />
               <textarea
                 rows={3}
                 placeholder="Detailed description..."
-                value={newCulture.description}
-                onChange={(e) => setNewCulture({ ...newCulture, description: e.target.value })}
+                value={cultureForm.description}
+                onChange={(e) => setCultureForm({ ...cultureForm, description: e.target.value })}
                 className="w-full rounded-xl border border-[#14281D]/20 px-3.5 py-2 text-sm"
                 required
               />
               <input
                 type="file"
                 accept="image/*"
-                onChange={(e) => setNewCulture({ ...newCulture, image: e.target.files?.[0] || null })}
+                onChange={(e) => setCultureForm({ ...cultureForm, image: e.target.files?.[0] || null })}
                 className="text-xs"
               />
               <button
                 type="submit"
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#B45309] px-4 py-2 text-sm font-semibold text-white"
               >
-                <Plus size={16} /> Add Entry
+                <Plus size={16} /> {editCultureId ? "Update Entry" : "Add Entry"}
               </button>
             </form>
 
@@ -395,23 +704,41 @@ export default function AdminDashboardPage() {
                     <p className="font-bold">{item.title}</p>
                     <p className="mt-1 text-xs text-[#5C5346]">{item.description}</p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await api.delete(`/culture/${item.id}/`);
-                      loadAll();
-                    }}
-                    className="rounded-lg p-2 text-red-600 hover:bg-red-50"
-                  >
-                    <Trash2 size={16} />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditCultureId(item.id);
+                        setCultureForm({
+                          title: item.title,
+                          category: item.category,
+                          season_or_occasion: item.season_or_occasion || "",
+                          description: item.description,
+                          image: null,
+                        });
+                      }}
+                      className="rounded-lg p-2 text-[#14281D] hover:bg-[#FAF5EC]"
+                    >
+                      <Edit3 size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await api.delete(`/culture/${item.id}/`);
+                        loadAll();
+                      }}
+                      className="rounded-lg p-2 text-red-600 hover:bg-red-50"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
           </div>
         )}
 
-        {/* Tab 5: Visitor Chat Inbox */}
+        {/* Tab 6: Visitor Chat Inbox */}
         {tab === "chats" && (
           <div className="grid gap-4 rounded-2xl border border-[#14281D]/10 bg-white p-4 md:grid-cols-3">
             <div className="space-y-2 border-b pb-3 md:border-b-0 md:border-r md:pr-3">
@@ -422,12 +749,17 @@ export default function AdminDashboardPage() {
                   key={c.id}
                   type="button"
                   onClick={() => setActiveChatId(c.id)}
-                  className={`w-full rounded-xl p-3 text-left text-xs transition ${
+                  className={`flex w-full items-center justify-between rounded-xl p-3 text-left text-xs transition ${
                     c.id === activeChatId ? "bg-[#14281D] text-white" : "bg-[#FAF5EC] text-[#14281D]"
                   }`}
                 >
-                  <p className="font-bold">{c.visitor_name}</p>
-                  {c.visitor_contact && <p className="opacity-75">{c.visitor_contact}</p>}
+                  <div>
+                    <p className="font-bold">{c.visitor_name}</p>
+                    {c.visitor_contact && <p className="opacity-75">{c.visitor_contact}</p>}
+                  </div>
+                  {c.last_sender === "visitor" && (
+                    <span className="rounded-full bg-[#B45309] px-2 py-0.5 text-[10px] font-bold text-white">New</span>
+                  )}
                 </button>
               ))}
             </div>

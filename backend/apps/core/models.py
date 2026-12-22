@@ -1,0 +1,37 @@
+from django.db import models
+
+
+class OrganizationProfile(models.Model):
+    name = models.CharField(max_length=200, default="Tharu Homestay Bhada Gau")
+    tagline = models.CharField(max_length=255, blank=True)
+    about = models.TextField()
+    address = models.CharField(max_length=255, default="Ward 16, Bhada, Dhangadhi, Kailali")
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, default=28.704510)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, default=80.736820)
+    phone = models.CharField(max_length=40, blank=True)
+    email = models.EmailField(blank=True)
+    hero_image = models.ImageField(upload_to="org/", blank=True, null=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class OrganizationMember(models.Model):
+    name = models.CharField(max_length=120)
+    role = models.CharField(max_length=120)
+    bio = models.TextField(blank=True)
+    photo = models.ImageField(upload_to="members/", blank=True, null=True)
+    display_order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["display_order", "name"]
+
+
+class NoticeProgram(models.Model):
+    title = models.CharField(max_length=200)
+    summary = models.TextField()
+    event_date = models.DateField(blank=True, null=True)
+    is_pinned = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-is_pinned", "-created_at"]

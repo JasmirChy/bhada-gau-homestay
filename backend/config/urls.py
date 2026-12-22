@@ -1,0 +1,33 @@
+from django.conf import settings
+from django.conf.urls.static import static
+from django.contrib import admin
+from django.urls import include, path
+from rest_framework.routers import DefaultRouter
+
+from apps.core.views import (
+    AdminChatThreadViewSet,
+    CultureViewSet,
+    MemberViewSet,
+    NoticeViewSet,
+    OrganizationProfileView,
+    admin_login_view,
+    admin_reply_message,
+    visitor_send_message,
+    visitor_thread_messages,
+)
+
+router = DefaultRouter()
+router.register("members", MemberViewSet, basename="members")
+router.register("notices", NoticeViewSet, basename="notices")
+router.register("culture", CultureViewSet, basename="culture")
+router.register("admin/chats", AdminChatThreadViewSet, basename="admin-chats")
+
+urlpatterns = [
+    path("django-admin/", admin.site.urls),
+    path("api/auth/admin/login/", admin_login_view),
+    path("api/profile/", OrganizationProfileView.as_view()),
+    path("api/chat/send/", visitor_send_message),
+    path("api/chat/thread/<str:session_token>/", visitor_thread_messages),
+    path("api/admin/chats/<int:thread_id>/reply/", admin_reply_message),
+    path("api/", include(router.urls)),
+] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

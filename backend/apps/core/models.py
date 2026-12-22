@@ -56,3 +56,26 @@ class HomestayCottage(models.Model):
 
     def __str__(self):
         return f"{self.house_number} - {self.host_name}"
+
+class GalleryPhoto(models.Model):
+    CATEGORY_CHOICES = [
+        ("dance", "Traditional Dance"),
+        ("festival", "Festival & Ritual"),
+        ("cuisine", "Tharu Cuisine"),
+        ("village", "Village & Cottages"),
+        ("craft", "Instruments & Attire"),
+    ]
+
+    title = models.CharField(max_length=140)
+    year = models.PositiveIntegerField(default=2026, db_index=True, help_text="e.g. 2026 or 2083")
+    category = models.CharField(max_length=20, choices=CATEGORY_CHOICES, default="dance")
+    caption = models.TextField(blank=True)
+    image = models.ImageField(upload_to="gallery/")
+    display_order = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-year", "display_order", "-created_at"]
+
+    def __str__(self):
+        return f"[{self.year}] {self.title}"

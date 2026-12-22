@@ -7,6 +7,7 @@ from rest_framework.routers import DefaultRouter
 from apps.core.views import (
     AdminChatThreadViewSet,
     CultureViewSet,
+    GalleryPhotoViewSet,
     HomestayCottageViewSet,
     MemberViewSet,
     NoticeViewSet,
@@ -23,6 +24,7 @@ router.register("notices", NoticeViewSet, basename="notices")
 router.register("culture", CultureViewSet, basename="culture")
 router.register("admin/chats", AdminChatThreadViewSet, basename="admin-chats")
 router.register("homestays", HomestayCottageViewSet, basename="homestays")
+router.register("gallery", GalleryPhotoViewSet, basename="gallery")
 
 
 urlpatterns = [

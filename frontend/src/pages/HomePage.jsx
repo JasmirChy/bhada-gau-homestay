@@ -5,6 +5,7 @@ import api from "../api/client";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import BhadaMap from "../components/BhadaMap";
+import CulturalGallerySection from "../components/CulturalGallerySection";
 import VisitorChatWidget from "../components/VisitorChatWidget";
 
 const FALLBACK_CULTURE = [
@@ -13,7 +14,8 @@ const FALLBACK_CULTURE = [
     category: "dance",
     season_or_occasion: "Dashain & Courtyard Nights",
     title: "Sakhiya Naach",
-    description: "Young women form concentric circles singing ancestral verses of Krishna while elders keep tempo on the Madal.",
+    description:
+      "Young women form concentric circles singing ancestral verses of Krishna while elders keep tempo on the Madal.",
     image: "https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=900&q=80",
   },
   {
@@ -21,7 +23,8 @@ const FALLBACK_CULTURE = [
     category: "dance",
     season_or_occasion: "Evening Courtyards",
     title: "Jhumra Naach",
-    description: "A lyrical evening dance welcoming honored guests into the village courtyard with call-and-response folk songs.",
+    description:
+      "A lyrical evening dance welcoming honored guests into the village courtyard with call-and-response folk songs.",
     image: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=900&q=80",
   },
   {
@@ -29,7 +32,8 @@ const FALLBACK_CULTURE = [
     category: "cuisine",
     season_or_occasion: "Organic Village Kitchen",
     title: "Dhikri & Ghonghi Feast",
-    description: "Steamed rice-flour dumplings served with spiced local delicacies, garden greens, and earthen-pot hospitality.",
+    description:
+      "Steamed rice-flour dumplings served with spiced local delicacies, garden greens, and earthen-pot hospitality.",
     image: "https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?auto=format&fit=crop&w=900&q=80",
   },
 ];
@@ -40,18 +44,33 @@ export default function HomePage() {
   const [homestays, setHomestays] = useState([]);
   const [notices, setNotices] = useState([]);
   const [culture, setCulture] = useState(FALLBACK_CULTURE);
+  const [galleryPhotos, setGalleryPhotos] = useState([]);
   const [chatOpen, setChatOpen] = useState(false);
 
   useEffect(() => {
     api.get("/profile/").then((r) => setProfile(r.data)).catch(() => {});
-    api.get("/members/").then((r) => setMembers(r.data)).catch(() => {});
-    api.get("/homestays/").then((r) => setHomestays(r.data)).catch(() => {});
-    api.get("/notices/").then((r) => setNotices(r.data)).catch(() => {});
+    api
+      .get("/members/")
+      .then((r) => setMembers(Array.isArray(r.data) ? r.data : r.data?.results || []))
+      .catch(() => {});
+    api
+      .get("/homestays/")
+      .then((r) => setHomestays(Array.isArray(r.data) ? r.data : r.data?.results || []))
+      .catch(() => {});
+    api
+      .get("/notices/")
+      .then((r) => setNotices(Array.isArray(r.data) ? r.data : r.data?.results || []))
+      .catch(() => {});
     api
       .get("/culture/")
       .then((r) => {
-        if (r.data?.length) setCulture(r.data.slice(0, 3));
+        const list = Array.isArray(r.data) ? r.data : r.data?.results || [];
+        if (list.length) setCulture(list.slice(0, 3));
       })
+      .catch(() => {});
+    api
+      .get("/gallery/")
+      .then((r) => setGalleryPhotos(Array.isArray(r.data) ? r.data : r.data?.results || []))
       .catch(() => {});
   }, []);
 
@@ -204,28 +223,9 @@ export default function HomePage() {
             </div>
           </div>
         )}
-
-        {/* Committee Members */}
-        {members.length > 0 && (
-          <div className="mt-10">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#B45309]">
-              <Users size={15} /> Management Committee
-            </div>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {members.map((m) => (
-                <div key={m.id} className="rounded-2xl border border-[#14281D]/10 bg-white p-4">
-                  {m.photo && <img src={m.photo} alt={m.name} className="mb-3 h-36 w-full rounded-xl object-cover" />}
-                  <p className="font-serif-editorial text-base font-bold">{m.name}</p>
-                  <p className="text-xs font-medium text-[#B45309]">{m.role}</p>
-                  {m.bio && <p className="mt-1.5 text-xs text-[#5C5346]">{m.bio}</p>}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
       </section>
 
-      {/* Rhythms & Flavors Preview */}
+      {/* 1. Living Traditions */}
       <section className="mx-auto max-w-6xl px-4 py-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -260,6 +260,28 @@ export default function HomePage() {
           ))}
         </div>
       </section>
+
+      {/* 2. Management Committee */}
+      {members.length > 0 && (
+        <section className="mx-auto max-w-6xl px-4 py-10">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#B45309]">
+            <Users size={15} /> Management Committee
+          </div>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {members.map((m) => (
+              <div key={m.id} className="rounded-2xl border border-[#14281D]/10 bg-white p-4">
+                {m.photo && <img src={m.photo} alt={m.name} className="mb-3 h-36 w-full rounded-xl object-cover" />}
+                <p className="font-serif-editorial text-base font-bold">{m.name}</p>
+                <p className="text-xs font-medium text-[#B45309]">{m.role}</p>
+                {m.bio && <p className="mt-1.5 text-xs text-[#5C5346]">{m.bio}</p>}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* 3. Year-Grouped Slideable Image Gallery */}
+      <CulturalGallerySection photos={galleryPhotos} />
 
       {/* Leaflet Street Map Section */}
       <section id="map" className="mx-auto max-w-6xl px-4 py-12">

@@ -6,11 +6,12 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.chat.models import ChatMessage, ChatThread
 from apps.culture.models import CultureShowcase
-from .models import HomestayCottage, NoticeProgram, OrganizationMember, OrganizationProfile
+from .models import GalleryPhoto, HomestayCottage, NoticeProgram, OrganizationMember, OrganizationProfile
 from .serializers import (
     ChatMessageSerializer,
     ChatThreadSerializer,
     CultureShowcaseSerializer,
+    GalleryPhotoSerializer,
     HomestayCottageSerializer,
     NoticeProgramSerializer,
     OrganizationMemberSerializer,
@@ -82,6 +83,16 @@ class NoticeViewSet(viewsets.ModelViewSet):
 class CultureViewSet(viewsets.ModelViewSet):
     queryset = CultureShowcase.objects.all()
     serializer_class = CultureShowcaseSerializer
+
+    def get_permissions(self):
+        if self.action in ["list", "retrieve"]:
+            return [permissions.AllowAny()]
+        return [permissions.IsAdminUser()]
+
+
+class GalleryPhotoViewSet(viewsets.ModelViewSet):
+    queryset = GalleryPhoto.objects.all()
+    serializer_class = GalleryPhotoSerializer
 
     def get_permissions(self):
         if self.action in ["list", "retrieve"]:

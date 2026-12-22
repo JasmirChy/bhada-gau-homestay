@@ -1,7 +1,7 @@
 from django.conf import settings
-from django.conf.urls.static import static
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
+from django.views.static import serve
 from rest_framework.routers import DefaultRouter
 
 from apps.core.views import (
@@ -30,4 +30,5 @@ urlpatterns = [
     path("api/chat/thread/<str:session_token>/", visitor_thread_messages),
     path("api/admin/chats/<int:thread_id>/reply/", admin_reply_message),
     path("api/", include(router.urls)),
-] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    re_path(r"^media/(?P<path>.*)$", serve, {"document_root": settings.MEDIA_ROOT}),
+]

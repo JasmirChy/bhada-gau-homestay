@@ -1,5 +1,6 @@
 import json
 import os
+import urllib.error
 import urllib.request
 
 from django.core.mail import send_mail
@@ -28,12 +29,18 @@ def send_otp_email(to_email: str, username: str, otp_code: str) -> None:
             headers={
                 "Authorization": f"Bearer {resend_key}",
                 "Content-Type": "application/json",
+                "User-Agent": "BhadaGauHomestay/1.0",
             },
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            if resp.status not in (200, 201):
-                raise RuntimeError(f"Resend API failed with status {resp.status}")
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                if resp.status not in (200, 201):
+                    raise RuntimeError(f"Resend API failed with status {resp.status}")
+        except urllib.error.HTTPError as exc:
+            err_body = exc.read().decode("utf-8", errors="ignore")
+            print(f"[Resend HTTPError {exc.code}] to={to_email} from={from_email}: {err_body}")
+            raise
         return
 
     send_mail(subject, text_body, from_email, [to_email], fail_silently=False)

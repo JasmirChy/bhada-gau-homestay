@@ -38,7 +38,7 @@ urlpatterns = [
     path("api/chat/thread/<str:session_token>/", visitor_thread_messages),
     path("api/admin/chats/<int:thread_id>/reply/", admin_reply_message),
     path("api/", include(router.urls)),
-     path("api/auth/admin/login/", admin_login_view),
+    path("api/auth/admin/login/", admin_login_view),
     path("api/auth/admin/forgot-password/", admin_forgot_password_request),
     path("api/auth/admin/reset-password/", admin_forgot_password_reset),
     re_path(r"^media/(?P<path>.*)$", serve, {"document_root": settings.MEDIA_ROOT}),

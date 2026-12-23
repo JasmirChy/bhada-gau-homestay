@@ -95,7 +95,7 @@ export default function HomePage() {
             Dhangadhi-16 · Kailali
           </span>
           <h1 className="mt-4 max-w-xl font-serif-editorial text-3xl font-bold leading-tight sm:text-5xl">
-            Hand-Plastered Mud Homes &amp; Living Tharu Hospitality
+            Authentic Tharu Homes  &amp; & Hospitality
           </h1>
           <p className="mt-3 max-w-lg text-sm leading-relaxed text-[#FAF5EC]/85 sm:text-base">
             {profile?.about ||

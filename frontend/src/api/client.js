@@ -5,11 +5,16 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
-  const isAuthRoute =
-    config.url?.includes("/auth/admin/login/") ||
-    config.url?.includes("/auth/token/refresh/");
+  const method = (config.method || "get").toLowerCase();
+  const url = config.url || "";
 
-  if (!isAuthRoute) {
+  const isAuthRoute =
+    url.includes("/auth/admin/login/") ||
+    url.includes("/auth/token/refresh/");
+
+  const isPublicGet = method === "get" && !url.includes("/admin");
+
+  if (!isAuthRoute && !isPublicGet) {
     const token = localStorage.getItem("bhada_admin_access");
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
@@ -18,5 +23,19 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error.response?.status;
+    const url = error.config?.url || "";
+    const isLoginRoute = url.includes("/auth/admin/login/");
+
+    if (status === 401 && !isLoginRoute) {
+      localStorage.removeItem("bhada_admin_access");
+      localStorage.removeItem("bhada_admin_refresh");
+    }
+    return Promise.reject(error);
+  }
+);
 
 export default api;

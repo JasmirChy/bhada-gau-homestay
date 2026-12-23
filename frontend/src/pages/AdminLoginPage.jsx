@@ -132,7 +132,7 @@ export default function AdminLoginPage() {
             {mode === "reset-password" && "Verify OTP"}
           </h1>
           <p className="mt-1 text-xs leading-relaxed text-[#5C5346]">
-            {mode === "login" && "Restricted JWT access for Bhada Gau Homestay Management Committee."}
+            {mode === "login" && "Secured access for Bhada Gau Homestay Management Committee."}
             {mode === "request-otp" && "Enter your staff username or email to receive a 10-minute OTP."}
             {mode === "reset-password" && `Enter the 6-digit code sent for "${identifier}".`}
           </p>

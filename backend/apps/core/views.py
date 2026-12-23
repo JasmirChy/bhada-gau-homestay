@@ -1,15 +1,22 @@
-from django.contrib.auth import authenticate
+from django.contrib.auth import authenticate, get_user_model
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import generics, permissions, status, viewsets
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from rest_framework import viewsets
-from rest_framework.permissions import IsAuthenticatedOrReadOnly
-
 from apps.chat.models import ChatMessage, ChatThread
 from apps.culture.models import CultureShowcase
-from .models import GalleryPhoto, HomestayCottage, NoticeProgram, OrganizationMember, OrganizationProfile
+from .models import (
+    AdminPasswordResetOTP,
+    GalleryPhoto,
+    HomestayCottage,
+    NoticeProgram,
+    OrganizationMember,
+    OrganizationProfile,
+)
 from .serializers import (
     ChatMessageSerializer,
     ChatThreadSerializer,
@@ -19,9 +26,11 @@ from .serializers import (
     NoticeProgramSerializer,
     OrganizationMemberSerializer,
     OrganizationProfileSerializer,
-    HomestaySerializer,
-    Homestay,
 )
+from .utils.email_otp import send_otp_email
+
+User = get_user_model()
+
 
 class HomestayCottageViewSet(viewsets.ModelViewSet):
     queryset = HomestayCottage.objects.all()
@@ -31,11 +40,7 @@ class HomestayCottageViewSet(viewsets.ModelViewSet):
         if self.action in ["list", "retrieve"]:
             return [permissions.AllowAny()]
         return [permissions.IsAdminUser()]
-    
-class HomestayViewSet(viewsets.ModelViewSet):
-    queryset = Homestay.objects.all()
-    serializer_class = HomestaySerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+
 
 @api_view(["POST"])
 @permission_classes([permissions.AllowAny])
@@ -51,6 +56,81 @@ def admin_login_view(request):
         "refresh": str(refresh),
         "username": user.username,
     })
+
+
+@api_view(["POST"])
+@permission_classes([permissions.AllowAny])
+def admin_forgot_password_request(request):
+    identifier = (request.data.get("identifier") or request.data.get("username") or "").strip()
+    if not identifier:
+        return Response({"detail": "Username or email is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+    user = (
+        User.objects.filter(is_active=True, is_staff=True)
+        .filter(Q(username__iexact=identifier) | Q(email__iexact=identifier))
+        .first()
+    )
+
+    if not user or not user.email:
+        return Response(
+            {"detail": "If a staff account with an email matches, an OTP has been sent."},
+            status=status.HTTP_200_OK,
+        )
+
+    _, code = AdminPasswordResetOTP.issue_for_user(user, ttl_minutes=10)
+    try:
+        send_otp_email(user.email, user.username, code)
+    except Exception:
+        return Response(
+            {"detail": "Could not send OTP email right now. Try again shortly."},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+    return Response(
+        {"detail": "If a staff account with an email matches, an OTP has been sent."},
+        status=status.HTTP_200_OK,
+    )
+
+
+@api_view(["POST"])
+@permission_classes([permissions.AllowAny])
+def admin_forgot_password_reset(request):
+    identifier = (request.data.get("identifier") or request.data.get("username") or "").strip()
+    otp = (request.data.get("otp") or "").strip()
+    new_password = request.data.get("new_password") or ""
+
+    if not identifier or not otp or len(new_password) < 8:
+        return Response(
+            {"detail": "Identifier, 6-digit OTP, and a password (min 8 chars) are required."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    user = (
+        User.objects.filter(is_active=True, is_staff=True)
+        .filter(Q(username__iexact=identifier) | Q(email__iexact=identifier))
+        .first()
+    )
+
+    if not user:
+        return Response({"detail": "Invalid or expired OTP."}, status=status.HTTP_400_BAD_REQUEST)
+
+    record = (
+        AdminPasswordResetOTP.objects.filter(user=user, used_at__isnull=True)
+        .order_by("-created_at")
+        .first()
+    )
+    if not record or not record.is_valid(otp):
+        if record and record.used_at is None:
+            record.attempts += 1
+            record.save(update_fields=["attempts"])
+        return Response({"detail": "Invalid or expired OTP."}, status=status.HTTP_400_BAD_REQUEST)
+
+    user.set_password(new_password)
+    user.save(update_fields=["password"])
+    record.used_at = timezone.now()
+    record.save(update_fields=["used_at"])
+
+    return Response({"detail": "Password updated. You can now sign in."}, status=status.HTTP_200_OK)
 
 
 class OrganizationProfileView(generics.RetrieveUpdateAPIView):
@@ -144,15 +224,13 @@ class AdminChatThreadViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [permissions.IsAdminUser]
 
 
-
-
 @api_view(["POST"])
 @permission_classes([permissions.IsAdminUser])
 def admin_reply_message(request, thread_id):
     body = request.data.get("body", "").strip()
     if not body:
         return Response({"detail": "body is required."}, status=400)
-    thread = ChatThread.objects.get(pk=thread_id)
+    thread = get_object_or_404(ChatThread, pk=thread_id)
     msg = ChatMessage.objects.create(thread=thread, sender="admin", body=body)
     thread.save(update_fields=["updated_at"])
     return Response(ChatMessageSerializer(msg).data, status=201)

@@ -1,8 +1,14 @@
 from rest_framework import serializers
+
 from apps.chat.models import ChatMessage, ChatThread
 from apps.culture.models import CultureShowcase
-from .models import HomestayCottage, NoticeProgram, OrganizationMember, OrganizationProfile
-from .models import GalleryPhoto, HomestayCottage, NoticeProgram, OrganizationMember, OrganizationProfile
+from .models import (
+    GalleryPhoto,
+    HomestayCottage,
+    NoticeProgram,
+    OrganizationMember,
+    OrganizationProfile,
+)
 
 
 class OrganizationProfileSerializer(serializers.ModelSerializer):
@@ -47,12 +53,19 @@ class ChatThreadSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ChatThread
-        fields = ["id", "visitor_name", "visitor_contact", "session_token", "updated_at", "last_sender", "messages"]
+        fields = [
+            "id",
+            "visitor_name",
+            "visitor_contact",
+            "session_token",
+            "updated_at",
+            "last_sender",
+            "messages",
+        ]
 
     def get_last_sender(self, obj):
         last = obj.messages.last()
         return last.sender if last else None
-
 
 
 class GalleryPhotoSerializer(serializers.ModelSerializer):

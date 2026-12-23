@@ -1,4 +1,10 @@
+import hashlib
+import secrets
+from datetime import timedelta
+
+from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class OrganizationProfile(models.Model):
@@ -36,6 +42,7 @@ class NoticeProgram(models.Model):
     class Meta:
         ordering = ["-is_pinned", "-created_at"]
 
+
 class HomestayCottage(models.Model):
     house_number = models.CharField(max_length=30, help_text="e.g., Cottage #04")
     host_name = models.CharField(max_length=120)
@@ -56,6 +63,7 @@ class HomestayCottage(models.Model):
 
     def __str__(self):
         return f"{self.house_number} - {self.host_name}"
+
 
 class GalleryPhoto(models.Model):
     CATEGORY_CHOICES = [
@@ -79,3 +87,39 @@ class GalleryPhoto(models.Model):
 
     def __str__(self):
         return f"[{self.year}] {self.title}"
+
+
+class AdminPasswordResetOTP(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="admin_reset_otps",
+    )
+    code_hash = models.CharField(max_length=64)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+    used_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    @staticmethod
+    def hash_code(user_id: int, code: str) -> str:
+        raw = f"{user_id}:{code}:{settings.SECRET_KEY}".encode("utf-8")
+        return hashlib.sha256(raw).hexdigest()
+
+    @classmethod
+    def issue_for_user(cls, user, ttl_minutes: int = 10):
+        cls.objects.filter(user=user, used_at__isnull=True).update(used_at=timezone.now())
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        record = cls.objects.create(
+            user=user,
+            code_hash=cls.hash_code(user.id, code),
+            expires_at=timezone.now() + timedelta(minutes=ttl_minutes),
+        )
+        return record, code
+
+    def is_valid(self, code: str) -> bool:
+        if self.used_at is not None or timezone.now() > self.expires_at:
+            return False
+        if self.attempts >= 5:
+            return False
+        return secrets.compare_digest(self.code_hash, self.hash_code(self.user_id, code))

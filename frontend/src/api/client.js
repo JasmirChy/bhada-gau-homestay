@@ -10,7 +10,9 @@ api.interceptors.request.use((config) => {
 
   const isAuthRoute =
     url.includes("/auth/admin/login/") ||
-    url.includes("/auth/token/refresh/");
+    url.includes("/auth/token/refresh/") ||
+    url.includes("/auth/admin/forgot-password/") ||
+    url.includes("/auth/admin/reset-password/");
 
   const isPublicGet = method === "get" && !url.includes("/admin");
 
@@ -28,9 +30,12 @@ api.interceptors.response.use(
   (error) => {
     const status = error.response?.status;
     const url = error.config?.url || "";
-    const isLoginRoute = url.includes("/auth/admin/login/");
+    const isAuthRoute =
+      url.includes("/auth/admin/login/") ||
+      url.includes("/auth/admin/forgot-password/") ||
+      url.includes("/auth/admin/reset-password/");
 
-    if (status === 401 && !isLoginRoute) {
+    if (status === 401 && !isAuthRoute) {
       localStorage.removeItem("bhada_admin_access");
       localStorage.removeItem("bhada_admin_refresh");
     }
